@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DIF26 · Night Map</title>
+<style>
+  :root{
+    --night:#0b1020;        /* deep danube night */
+    --water:#101a33;        /* neue donau */
+    --island:#16233f;       /* island ribbon */
+    --grass:#1d2f4a;
+    --ink:#eaf0ff;
+    --dim:#8fa0c2;
+    --edm:#27e0c0;          /* electronic – teal neon */
+    --dnb:#ff5c8a;          /* friedensbühne d&b – pink */
+    --rock:#ffb03a;         /* rock – amber */
+    --pop:#7aa2ff;          /* festbühne – blue */
+    --schlager:#c78bff;     /* schlager – violet */
+    --club:#59d97a;         /* clubkultur – green */
+    --you:#ffffff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:var(--night);
+    color:var(--ink);
+    font-family:-apple-system,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+    overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  header{
+    padding:14px 16px 10px;
+    display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+    border-bottom:1px solid rgba(255,255,255,.07);
+  }
+  .brand{
+    font-family:"Avenir Next Condensed","Arial Narrow Bold","Arial Narrow",sans-serif;
+    font-weight:800;font-size:20px;letter-spacing:.12em;text-transform:uppercase;
+  }
+  .brand em{font-style:normal;color:var(--edm)}
+  #clock{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px}
+  #clock b{color:var(--ink)}
+
+  #mapwrap{position:relative;flex:1;min-height:0}
+  svg{width:100%;height:100%;display:block;touch-action:manipulation}
+
+  .bridge{stroke:#2c3c60;stroke-width:7;stroke-linecap:round}
+  .bridge-label{fill:#5f7099;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+  .stn{fill:#0b1020;stroke-width:2}
+  .stn-label{fill:var(--dim);font-size:11px;font-weight:600}
+
+  .stage-dot{cursor:pointer}
+  .stage-dot circle.core{stroke:#0b1020;stroke-width:2.5}
+  .stage-dot text{fill:var(--ink);font-size:11.5px;font-weight:700;pointer-events:none}
+  .pulse{opacity:.55;transform-origin:center;animation:pulse 2.4s ease-out infinite}
+  @keyframes pulse{0%{r:9;opacity:.55}70%{r:22;opacity:0}100%{r:22;opacity:0}}
+  @media (prefers-reduced-motion: reduce){.pulse{animation:none;opacity:0}}
+
+  #youDot{pointer-events:none}
+  #hint{
+    position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+    background:rgba(11,16,32,.85);border:1px solid rgba(255,255,255,.12);
+    padding:7px 12px;border-radius:999px;font-size:12.5px;color:var(--dim);
+    backdrop-filter:blur(6px);white-space:nowrap;
+  }
+  #locbtn{
+    position:absolute;right:12px;top:12px;
+    background:rgba(11,16,32,.85);border:1px solid rgba(255,255,255,.15);
+    color:var(--ink);border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;
+    backdrop-filter:blur(6px);cursor:pointer;
+  }
+  #locbtn:focus-visible,.stage-dot:focus-visible{outline:2px solid var(--edm);outline-offset:2px}
+
+  /* bottom sheet */
+  #sheet{
+    background:#0e1730;border-top:1px solid rgba(255,255,255,.09);
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+    max-height:46vh;overflow-y:auto;
+  }
+  .sheet-title{display:flex;align-items:center;gap:8px;font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;
+    font-size:18px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+  .genre-chip{font-size:10.5px;letter-spacing:.08em;padding:3px 8px;border-radius:999px;color:#0b1020;font-weight:800}
+  .dist{color:var(--dim);font-size:13px;margin-top:2px}
+  .now{margin-top:12px;padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+  .now .label{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+  .now .act{font-size:19px;font-weight:800;margin-top:2px}
+  .now .time{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+  .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:2px}
+  .next{margin-top:10px;font-size:14px;color:var(--dim)}
+  .next b{color:var(--ink)}
+  .sched{margin-top:12px;font-size:13.5px;line-height:1.9;font-variant-numeric:tabular-nums}
+  .sched .row{display:flex;gap:10px}
+  .sched .t{color:var(--dim);min-width:96px}
+  .sched .live{color:var(--ink);font-weight:700}
+  .sched .past{opacity:.4}
+  .note{margin-top:10px;font-size:12px;color:var(--dim)}
+  .list-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer}
+  .list-row:last-child{border-bottom:none}
+  .list-row .l{display:flex;flex-direction:column;gap:2px}
+  .list-row .name{font-weight:700;font-size:14.5px}
+  .list-row .playing{font-size:12.5px;color:var(--dim)}
+  .list-row .km{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Donauinsel <em>Night Map</em></div>
+  <div id="clock">Sat · <b>--:--</b></div>
+</header>
+
+<div id="mapwrap">
+  <svg id="map" viewBox="0 0 400 640" role="application" aria-label="Schematic map of the Donauinselfest grounds"></svg>
+  <button id="locbtn">📍 Locate me</button>
+  <div id="hint">No GPS? Tap the map where you're standing.</div>
+</div>
+
+<div id="sheet" aria-live="polite"></div>
+
+<script>
+/* ---------- geometry: island axis Nordbrücke → Reichsbrücke ---------- */
+const A = {lat:48.2495, lon:16.3805};   // ~Nordbrücke (north end)
+const B = {lat:48.2286, lon:16.4111};   // ~Reichsbrücke (south end)
+// SVG: island drawn as a diagonal ribbon
+const P0 = {x:110, y:60}, P1 = {x:300, y:590}; // axis in svg coords
+
+function lerp(a,b,t){return a+(b-a)*t}
+function axisPoint(t, off=0){ // off = perpendicular offset in svg px
+  const x = lerp(P0.x,P1.x,t), y = lerp(P0.y,P1.y,t);
+  const dx = P1.x-P0.x, dy = P1.y-P0.y, len = Math.hypot(dx,dy);
+  return {x: x + (-dy/len)*off, y: y + (dx/len)*off};
+}
+function latlonToT(lat,lon){ // project onto A→B axis
+  const ax=B.lat-A.lat, ay=B.lon-A.lon;
+  const px=lat-A.lat, py=lon-A.lon;
+  const t=(px*ax+py*ay)/(ax*ax+ay*ay);
+  // perpendicular offset (rough, scaled)
+  const projLat=A.lat+ax*t, projLon=A.lon+ay*t;
+  const dLon=(lon-projLon)*Math.cos(lat*Math.PI/180), dLat=lat-projLat;
+  const side=Math.sign(dLon*ax - dLat*ay);
+  const off=side*Math.hypot(dLat,dLon)*111000/8; // metres → px-ish
+  return {t:Math.max(-0.05,Math.min(1.05,t)), off:Math.max(-70,Math.min(70,off))};
+}
+function tToLatLon(t){return {lat:lerp(A.lat,B.lat,t), lon:lerp(A.lon,B.lon,t)}}
+function haversine(a,b){
+  const R=6371e3,r=Math.PI/180;
+  const dφ=(b.lat-a.lat)*r, dλ=(b.lon-a.lon)*r, φ1=a.lat*r, φ2=b.lat*r;
+  const h=Math.sin(dφ/2)**2+Math.cos(φ1)*Math.cos(φ2)*Math.sin(dλ/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+
+/* ---------- data: Saturday 4 July 2026 (approx. positions!) ---------- */
+const stages=[
+ {id:"rock", name:"Rock Bühne", sponsor:"Bank Austria / Radio 88.6", genre:"Rock", color:"var(--rock)", hex:"#ffb03a", t:0.10,
+  acts:[["17:00","17:30","Black SunZet"],["18:00","18:40","Venice Blue"],["19:10","20:00","Coffeeshock Company"],["20:30","21:40","Nanowar of Steel"],["22:10","23:30","Airbourne"]]},
+ {id:"fest", name:"Festbühne", sponsor:"FM4 / Radio Wien / Ö3 · at Floridsdorfer Brücke", genre:"Pop / Main", color:"var(--pop)", hex:"#7aa2ff", t:0.30,
+  acts:[["16:00","16:30","ams (Rock The Island)"],["17:00","18:00","NEK"],["18:40","19:40","Katrina (ex Katrina & The Waves)"],["20:10","21:30","Earth, Wind & Fire Experience by Al McKay"],["22:00","23:20","Gert Steinbäcker & Band"]]},
+ {id:"frieden", name:"Friedensbühne", sponsor:"Drum & bass takeover tonight", genre:"D&B / Bass", color:"var(--dnb)", hex:"#ff5c8a", t:0.42,
+  acts:[["16:40","17:00","WILLMA STAR"],["17:20","18:00","FESCH"],["18:20","19:00","Butter Bread"],["19:00","19:40","COBRA"],["19:40","20:20","Drum Dad & Bass Boy w/ Clara Marie"],["20:20","21:00","Concept One"],["21:00","22:00","Mefjus w/ MC FLOW"],["22:00","23:00","SKIYE"]]},
+ {id:"club", name:"Clubkultur Bühne", sponsor:"Fisherman's Friend · powered by Deck", genre:"Club / House", color:"var(--club)", hex:"#59d97a", t:0.58,
+  acts:[], noteOnly:"DJ program into the night — exact set times in the #dif26 app."},
+ {id:"edm", name:"Electronic Music Bühne", sponsor:"Erste Bank / Kronehit", genre:"EDM", color:"var(--edm)", hex:"#27e0c0", t:0.74,
+  acts:[["17:00","18:00","kronehit Clubland: Daniel Merano & Vinorate"],["18:00","19:00","KIRARA"],["19:00","20:00","Dominique Jardin"],["20:00","21:00","Toby Romeo"],["21:00","22:00","David Puentez"],["22:00","23:00","Levex"]]},
+ {id:"schlager", name:"Schlager & Austrohits", sponsor:"Flughafen Wien / Radio NÖ", genre:"Schlager", color:"var(--schlager)", hex:"#c78bff", t:0.88,
+  acts:[["23:00","01:00","Ö3 Silent Disco Aftershowparty"]], noteOnly:"Tonight: Shinade, Meissnitzer & Band, Edlseer, Marco Ventre, Matakustix — set times in the #dif26 app."}
+];
+const bridges=[
+ {t:0.00,name:"Nordbrücke"},
+ {t:0.30,name:"Floridsdorfer Brücke · Tram 31"},
+ {t:0.50,name:"Schnellbahnbrücke · U6 Neue Donau"},
+ {t:0.70,name:"Brigittenauer Brücke"},
+ {t:1.00,name:"Reichsbrücke · U1 Donauinsel"}
+];
+
+/* ---------- draw map ---------- */
+const svg=document.getElementById("map");
+const NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).appendChild(e);return e}
+
+// water
+el("rect",{x:0,y:0,width:400,height:640,fill:"var(--water)"});
+// island ribbon
+const ribbon=[];
+for(let i=0;i<=20;i++){const p=axisPoint(i/20, 26+Math.sin(i*0.9)*4);ribbon.push(`${p.x},${p.y}`)}
+for(let i=20;i>=0;i--){const p=axisPoint(i/20,-(26+Math.cos(i*0.8)*4));ribbon.push(`${p.x},${p.y}`)}
+el("polygon",{points:ribbon.join(" "),fill:"var(--island)",stroke:"#26375d","stroke-width":1.5});
+// festival strip glow
+const strip=el("line",{x1:P0.x,y1:P0.y,x2:P1.x,y2:P1.y,stroke:"#22335a","stroke-width":34,"stroke-linecap":"round",opacity:.7});
+// bridges + labels
+bridges.forEach(b=>{
+  const p1=axisPoint(b.t,-60),p2=axisPoint(b.t,60);
+  el("line",{x1:p1.x,y1:p1.y,x2:p2.x,y2:p2.y,class:"bridge"});
+  const lp=axisPoint(b.t,66);
+  el("text",{x:lp.x+4,y:lp.y+4,class:"bridge-label"}).textContent=b.name;
+});
+
+const now=()=>new Date();
+function minsOf(hhmm){let[h,m]=hhmm.split(":").map(Number);if(h<4)h+=24;return h*60+m} // 01:00 = after midnight
+function curMins(){const d=now();let h=d.getHours();if(h<4)h+=24;return h*60+d.getMinutes()}
+function nowPlaying(st){
+  const c=curMins();
+  for(const[s,e,name]of st.acts){if(c>=minsOf(s)&&c<minsOf(e))return{name,s,e,prog:(c-minsOf(s))/(minsOf(e)-minsOf(s))}}
+  return null;
+}
+function upNext(st){const c=curMins();for(const[s,e,name]of st.acts){if(minsOf(s)>c)return{name,s,e}}return null}
+
+// stage dots
+stages.forEach(st=>{
+  const p=axisPoint(st.t, st.t%2?-6:6);
+  st.pos=tToLatLon(st.t);
+  const g=el("g",{class:"stage-dot",tabindex:0,role:"button","aria-label":st.name});
+  st._pulse=el("circle",{cx:p.x,cy:p.y,r:9,fill:st.hex,class:"pulse"},g);
+  el("circle",{cx:p.x,cy:p.y,r:8,fill:st.hex,class:"core"},g);
+  const label=el("text",{x:p.x+13,y:p.y+4},g);label.textContent=st.name;
+  g.addEventListener("click",()=>openStage(st.id));
+  g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")openStage(st.id)});
+});
+
+// user dot
+let user=null;
+const youG=el("g",{id:"youDot",visibility:"hidden"});
+const youHalo=el("circle",{r:14,fill:"none",stroke:"#fff","stroke-width":1.5,opacity:.5},youG);
+const youC=el("circle",{r:6,fill:"#fff",stroke:"#0b1020","stroke-width":2},youG);
+const youT=el("text",{x:10,y:-10,fill:"#fff","font-size":"11.5","font-weight":"700"},youG);youT.textContent="You";
+
+function setUser(lat,lon,label){
+  user={lat,lon};
+  const {t,off}=latlonToT(lat,lon);
+  const p=axisPoint(t,off);
+  youG.setAttribute("transform",`translate(${p.x},${p.y})`);
+  youG.setAttribute("visibility","visible");
+  document.getElementById("hint").textContent=label||"Location set — stages sorted by distance.";
+  renderSheet();
+}
+
+document.getElementById("locbtn").addEventListener("click",()=>{
+  if(!navigator.geolocation){document.getElementById("hint").textContent="No GPS in this browser — tap the map instead.";return}
+  navigator.geolocation.getCurrentPosition(
+    pos=>setUser(pos.coords.latitude,pos.coords.longitude,"GPS locked ✓"),
+    ()=>{document.getElementById("hint").textContent="GPS blocked here — just tap the map where you are."},
+    {enableHighAccuracy:true,timeout:8000}
+  );
+});
+// tap map fallback
+svg.addEventListener("click",e=>{
+  if(e.target.closest(".stage-dot"))return;
+  const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  const sp=pt.matrixTransform(svg.getScreenCTM().inverse());
+  // invert: find nearest t on axis
+  const dx=P1.x-P0.x,dy=P1.y-P0.y;
+  let t=((sp.x-P0.x)*dx+(sp.y-P0.y)*dy)/(dx*dx+dy*dy);
+  t=Math.max(0,Math.min(1,t));
+  const ll=tToLatLon(t);
+  setUser(ll.lat,ll.lon,"Position set by tap — sorted by distance.");
+});
+
+/* ---------- bottom sheet ---------- */
+const sheet=document.getElementById("sheet");
+let openId=null;
+function fmtDist(m){return m<950?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(1)} km`}
+function walkMin(m){return Math.max(1,Math.round(m/75))}
+
+function openStage(id){openId=id;renderSheet();sheet.scrollTop=0}
+
+function renderSheet(){
+  const order=[...stages];
+  if(user)order.sort((a,b)=>haversine(user,a.pos)-haversine(user,b.pos));
+  if(openId){
+    const st=stages.find(s=>s.id===openId);
+    const np=nowPlaying(st), nx=upNext(st);
+    const d=user?haversine(user,st.pos):null;
+    let html=`<div class="sheet-title"><span class="genre-chip" style="background:${st.hex}">${st.genre}</span>${st.name}</div>
+      <div class="dist">${st.sponsor}${d?` · ${fmtDist(d)} ≈ ${walkMin(d)} min walk`:""}</div>`;
+    if(np){
+      html+=`<div class="now" style="border-color:${st.hex}55">
+        <div class="label" style="color:${st.hex}">● Now playing</div>
+        <div class="act">${np.name}</div>
+        <div class="time">${np.s}–${np.e}</div>
+        <div class="bar"><i style="width:${Math.round(np.prog*100)}%;background:${st.hex}"></i></div></div>`;
+    }else if(st.acts.length){
+      html+=`<div class="now"><div class="label">Between sets</div><div class="time">Nothing on this stage right now</div></div>`;
+    }
+    if(nx)html+=`<div class="next">Up next: <b>${nx.name}</b> at ${nx.s}</div>`;
+    if(st.acts.length){
+      html+=`<div class="sched">`+st.acts.map(([s,e,n])=>{
+        const c=curMins(),cls=c>=minsOf(e)?"past":(c>=minsOf(s)?"live":"");
+        return `<div class="row ${cls}"><span class="t">${s}–${e}</span><span>${n}</span></div>`}).join("")+`</div>`;
+    }
+    if(st.noteOnly)html+=`<div class="note">${st.noteOnly}</div>`;
+    html+=`<div class="note">← <a href="#" id="back" style="color:var(--dim)">All stages</a> · Stage positions are approximate — confirm in the #dif26 app.</div>`;
+    sheet.innerHTML=html;
+    document.getElementById("back").addEventListener("click",e=>{e.preventDefault();openId=null;renderSheet()});
+  }else{
+    let html=`<div class="sheet-title">Stages ${user?"near you":""}</div>`;
+    html+=order.map(st=>{
+      const np=nowPlaying(st);
+      const d=user?haversine(user,st.pos):null;
+      return `<div class="list-row" data-id="${st.id}">
+        <div class="l"><span class="name" style="color:${st.hex}">${st.name}</span>
+        <span class="playing">${np?`▶ ${np.name} · until ${np.e}`:(st.acts.length?`next: ${upNext(st)?upNext(st).name+" "+upNext(st).s:"program over"}`:"DJ program — see app")}</span></div>
+        <div class="km">${d?fmtDist(d)+"<br>"+walkMin(d)+" min":""}</div></div>`;
+    }).join("");
+    html+=`<div class="note">Positions approximate · timetable: Sat 4 July · times from your device clock.</div>`;
+    sheet.innerHTML=html;
+    sheet.querySelectorAll(".list-row").forEach(r=>r.addEventListener("click",()=>openStage(r.dataset.id)));
+  }
+}
+
+/* ---------- clock + live refresh ---------- */
+function tick(){
+  const d=now();
+  document.querySelector("#clock b").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  // pulse only stages with something live
+  stages.forEach(st=>st._pulse.style.display=nowPlaying(st)?"":"none");
+  renderSheet();
+}
+tick();setInterval(tick,30000);
+</script>
+</body>
+</html>
